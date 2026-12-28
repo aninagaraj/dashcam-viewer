@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.pgpass
+data/
+logs/
+state/
+.osm_roads_refresh.lock

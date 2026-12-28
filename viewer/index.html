@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashcam Viewer</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+        integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V"
+        crossorigin="anonymous">
+  <style>
+    .switch {
+      position: relative;
+      display: inline-flex;
+      flex: 0 0 auto;
+      width: 34px;
+      height: 19px;
+    }
+
+    .switch input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .switch span {
+      width: 34px;
+      height: 19px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .switch span::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #f3f5f8;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: transform 120ms ease;
+    }
+
+    .switch input:checked + span {
+      border-color: rgba(230, 57, 70, 0.5);
+      background: rgba(230, 57, 70, 0.55);
+    }
+
+    .switch input:checked + span::after {
+      transform: translateX(15px);
+    }
+
+    .switch input:focus-visible + span {
+      outline: 2px solid #8ab4ff;
+      outline-offset: 2px;
+    }
+
+    .road-sign-panel {
+      position: fixed;
+      top: 20px;
+      right: 16px;
+      z-index: 3;
+      width: 372px;
+      height: 216px;
+      pointer-events: none;
+    }
+
+    .road-sign-panel[hidden] {
+      display: none;
+    }
+
+    .road-sign {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 620px;
+      height: 360px;
+      overflow: hidden;
+      border-radius: 18px;
+      background: rgb(55, 124, 126);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      transform: scale(0.6);
+      transform-origin: top right;
+    }
+
+    .road-sign::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 3px solid #f7faf7;
+      border-radius: 18px;
+    }
+
+    .road-street,
+    .road-state,
+    .road-county {
+      position: absolute;
+      z-index: 1;
+      display: flex;
+      overflow: hidden;
+      color: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: 700;
+      line-height: 1.05;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    .road-street {
+      left: 60px;
+      top: 122px;
+      width: 500px;
+      height: 104px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 54px;
+      text-align: center;
+      overflow-wrap: break-word;
+    }
+
+    .road-markers {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 5px;
+      height: 87px;
+    }
+
+    .road-markers:empty {
+      display: none;
+    }
+
+    .road-marker {
+      display: block;
+      height: 84px;
+      width: auto;
+    }
+
+    .road-marker svg {
+      display: block;
+      height: 84px;
+      width: auto;
+    }
+
+    .road-marker-more {
+      align-self: center;
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .road-street-name {
+      display: flex;
+      min-width: 0;
+      height: 104px;
+      flex: 0 1 auto;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      line-height: 1.05;
+      text-align: center;
+    }
+
+    .road-state {
+      right: 25px;
+      top: 28px;
+      width: 195px;
+      height: 58px;
+      align-items: center;
+      justify-content: flex-end;
+      font-size: 34px;
+      text-align: right;
+      overflow-wrap: break-word;
+    }
+
+    .road-county {
+      left: 25px;
+      top: 28px;
+      width: 335px;
+      height: 58px;
+      align-items: center;
+      justify-content: flex-start;
+      font-size: 34px;
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+
+    .maplibregl-ctrl-attrib {
+      background: rgba(6, 12, 18, 0.88) !important;
+      color: #eef6ff !important;
+      border: 1px solid rgba(145, 184, 217, 0.32);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .maplibregl-ctrl-attrib a {
+      color: #9fd0ff !important;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .maplibregl-ctrl-attrib a:hover {
+      color: #d6ecff !important;
+    }
+
+    .vehicle-marker {
+      width: 32px;
+      height: 32px;
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+    }
+
+    .vehicle-marker img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .vehicle-marker.no-heading {
+      background: radial-gradient(
+        circle,
+        #d6ecff 0 18%,
+        #1f8fe5 19% 32%,
+        transparent 33%
+      );
+      border-radius: 50%;
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+    }
+
+    .vehicle-marker.no-heading img {
+      visibility: hidden;
+    }
+
+    @media (max-width: 1250px) {
+      .road-sign-panel {
+        top: 290px;
+      }
+    }
+
+  :root {
+    color-scheme: dark;
+    --panel: rgba(10, 18, 27, 0.94);
+    --panel-border: rgba(126, 162, 196, 0.24);
+    --text: #f4f8fc;
+    --muted: #8393a6;
+    --faint: #526173;
+    --blue: #4da3ff;
+    --blue-soft: #79b8ff;
+    --orange: #f08a4b;
+    --green: #63d69c;
+    --clock-black: #000;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body, #map {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 72% 20%, rgba(45, 92, 132, 0.34), transparent 34%),
+      radial-gradient(circle at 22% 76%, rgba(38, 71, 101, 0.28), transparent 38%),
+      linear-gradient(135deg, #0a141e 0%, #101d2a 48%, #0b141d 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+
+
+
+
+
+  h1 {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+
+  .progress-line {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    margin-top: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-current {
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .progress-total {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .progress-bar {
+    height: 3px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .progress-bar > span {
+    display: block;
+    width: 0%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #3f8ee5, #72bdff);
+  }
+
+
+
+
+
+  .speed-gauge {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    overflow: visible;
+  }
+
+  .gauge-track {
+    fill: none;
+    stroke: rgba(77, 163, 255, 0.20);
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+
+  .gauge-inner-fill {
+    fill: rgba(4, 10, 16, 0.72);
+  }
+
+  .gauge-ring {
+    fill: none;
+    stroke: #5b6671;
+    stroke-width: 1.2;
+  }
+
+  .gauge-fill {
+    fill: none;
+    stroke: var(--blue);
+    stroke-width: 12;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 5px rgba(77, 163, 255, 0.45));
+    transition: stroke-dasharray 300ms ease;
+  }
+
+  .gauge-tick {
+    stroke: rgba(199, 219, 237, 0.58);
+    stroke-width: 1.4;
+  }
+
+  .gauge-tick.major {
+    stroke: rgba(238, 246, 253, 0.95);
+    stroke-width: 2;
+  }
+
+  .gauge-label {
+    fill: #ffffff;
+    font-size: 9px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .speed-value {
+    fill: #ffffff;
+    font-size: 26.75px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .speed-unit {
+    fill: #73869a;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+  }
+
+
+  .compass {
+    width: 100%;
+    height: auto;
+    margin-top: 2px;
+  }
+
+  .compass-face {
+    fill: rgba(4, 10, 16, 0.72);
+    stroke: rgba(169, 197, 221, 0.42);
+    stroke-width: 1.2;
+  }
+
+  .compass-ring {
+    fill: none;
+    stroke: rgba(139, 175, 205, 0.17);
+    stroke-width: 1;
+  }
+
+  .compass-tick {
+    stroke: rgba(199, 219, 237, 0.58);
+    stroke-width: 1;
+  }
+
+  .compass-tick.major {
+    stroke: rgba(238, 246, 253, 0.95);
+    stroke-width: 2;
+  }
+
+  .compass-cardinal {
+    fill: #5f6b76;
+    font-size: 12px;
+    font-weight: 800;
+    text-anchor: middle;
+    dominant-baseline: middle;
+  }
+
+  .compass-arrow {
+    transform-origin: 120px 120px;
+  }
+
+  .compass-needle {
+    fill: var(--blue);
+    filter: drop-shadow(0 0 4px rgba(77, 163, 255, 0.55));
+  }
+
+  .heading-readout {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    color: #ffffff;
+    font-size: 22.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    transform: translate(-50%, -50%);
+  }
+
+  .heading-degrees {
+    width: auto;
+    text-align: center;
+  }
+
+  .clock-widget {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .clock-face {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 176px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 22px 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 11px;
+    background: var(--clock-black);
+    box-shadow: inset 0 0 30px rgba(255, 255, 255, 0.025);
+  }
+
+
+
+  .flip-clock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin-top: 12px;
+    perspective: 900px;
+  }
+
+  .flip-digit {
+    position: relative;
+    width: 54px;
+    height: 82px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #070b0f;
+    box-shadow:
+      0 5px 10px rgba(0, 0, 0, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    transform-style: preserve-3d;
+  }
+
+  .flip-digit::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: #020406;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02);
+  }
+
+  .flip-half {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background: linear-gradient(180deg, #1c2631, #111820);
+  }
+
+  .flip-half.top {
+    top: 0;
+    border-radius: 8px 8px 2px 2px;
+    border-bottom: 0;
+  }
+
+  .flip-half.bottom {
+    bottom: 0;
+    border-radius: 2px 2px 8px 8px;
+    background: linear-gradient(180deg, #111820, #18222c);
+  }
+
+  .flip-half span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    color: #f2f7fc;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 54px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 82px;
+    text-align: center;
+  }
+
+  .flip-half.top span { top: 0; }
+  .flip-half.bottom span { top: -41px; }
+
+  .flip-flap {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    display: none;
+    overflow: hidden;
+    backface-visibility: hidden;
+  }
+
+  .flip-flap.top-flap {
+    top: 0;
+    transform-origin: bottom;
+    border-radius: 8px 8px 2px 2px;
+    background: linear-gradient(180deg, #1c2631, #111820);
+  }
+
+  .flip-flap.bottom-flap {
+    bottom: 0;
+    transform-origin: top;
+    transform: rotateX(90deg);
+    border-radius: 2px 2px 8px 8px;
+    background: linear-gradient(180deg, #111820, #18222c);
+  }
+
+  .flip-flap span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    color: #f2f7fc;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 54px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 82px;
+    text-align: center;
+  }
+
+  .flip-flap.top-flap span { top: 0; }
+  .flip-flap.bottom-flap span { top: -41px; }
+
+  .flip-digit.flipping .flip-flap { display: block; }
+
+  .flip-digit.flipping .top-flap {
+    animation: flap-top 160ms ease-in forwards;
+  }
+
+  .flip-digit.flipping .bottom-flap {
+    animation: flap-bottom 160ms 160ms ease-out forwards;
+  }
+
+  @keyframes flap-top {
+    from { transform: rotateX(0deg); }
+    to { transform: rotateX(-90deg); }
+  }
+
+  @keyframes flap-bottom {
+    from { transform: rotateX(90deg); }
+    to { transform: rotateX(0deg); }
+  }
+
+  .flip-colon {
+    display: flex;
+    width: 10px;
+    height: 82px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .flip-colon i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #dcebf9;
+    box-shadow: 0 0 4px rgba(177, 219, 255, 0.4);
+  }
+
+  .clock-widget .flip-clock {
+    gap: 2px;
+    margin-top: 6px;
+  }
+
+  .clock-widget .flip-digit {
+    width: 21px;
+    height: 33px;
+    border-radius: 4px;
+  }
+
+  .clock-widget .flip-half span,
+  .clock-widget .flip-flap span {
+    font-size: 24px;
+    line-height: 33px;
+  }
+
+  .clock-widget .flip-half.bottom span,
+  .clock-widget .flip-flap.bottom-flap span {
+    top: -17px;
+  }
+
+  .clock-widget .flip-colon {
+    width: 4px;
+    height: 33px;
+    gap: 5px;
+  }
+
+  .clock-widget .flip-colon i {
+    width: 2px;
+    height: 2px;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .cards-row {
+    display: contents;
+  }
+
+  .overlay-card {
+    position: fixed;
+    padding: 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    pointer-events: auto;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .overlay-card.draggable {
+    cursor: grab;
+    will-change: left, top;
+  }
+
+  .overlay-card.draggable.dragging {
+    cursor: grabbing;
+  }
+
+  .speed-card { width: 214px; left: 22px; top: 60px; }
+  .bearing-card { width: 214px; left: 356px; top: 60px; display: flex; flex-direction: column; align-items: center; }
+  .clock-card { width: 160px; left: 2px; top: 2px; }
+
+  .clock-card .clock-face {
+    min-height: 0;
+    justify-content: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .top-controls {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .top-controls > * {
+    pointer-events: auto;
+  }
+
+  .follow-card {
+    position: static;
+    display: flex;
+    width: 210px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    background: rgba(6, 12, 18, 0.72);
+    color: #cdd9e6;
+    font-size: 11px;
+    font-weight: 600;
+    backface-visibility: hidden;
+  }
+
+  .reset-button {
+    position: fixed;
+    top: 244px;
+    right: 22px;
+    z-index: 100;
+    pointer-events: auto;
+    padding: 8px 12px;
+    border: 1px solid rgba(145, 184, 217, 0.28);
+    border-radius: 999px;
+    background: rgba(6, 12, 18, 0.84);
+    color: #bfd5e9;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .reset-button:hover {
+    border-color: rgba(145, 184, 217, 0.55);
+    color: #eef7ff;
+  }
+
+  .reset-button[hidden] {
+    display: none;
+  }
+
+  .follow-card .switch {
+    flex: 0 0 auto;
+  }
+
+
+
+  @media (max-width: 760px) {
+    .speed-gauge {
+      height: 150px;
+    }
+  }
+
+</style>
+</head>
+<body>
+  <div id="map"></div>
+<div class="overlay">
+    <div class="cards-row">
+      <section class="overlay-card speed-card draggable">
+        <svg class="speed-gauge" viewBox="20 20 240 240" aria-label="Speed gauge">
+          <circle class="gauge-inner-fill" cx="140" cy="140" r="94" />
+          <circle class="gauge-ring" cx="140" cy="140" r="94" />
+          <path class="gauge-track" pathLength="100" d="M 39.35 155 A 102 102 0 1 1 240.65 155" />
+          <path class="gauge-fill" id="speed-arc" pathLength="100" d="M 39.35 155 A 102 102 0 1 1 240.65 155" />
+          <g id="speed-ticks"></g>
+          <text class="speed-value" id="speed-value" x="140" y="140" text-anchor="middle" dominant-baseline="middle">68</text>
+          <text class="speed-unit" x="140" y="160" text-anchor="middle">MPH</text>
+        </svg>
+      </section>
+
+      <section class="overlay-card bearing-card draggable">
+        <svg class="compass" viewBox="0 0 240 240" aria-label="Bearing compass">
+          <circle class="compass-face" cx="120" cy="120" r="94" />
+          <circle class="compass-ring" cx="120" cy="120" r="72" />
+          <g id="compass-ticks"></g>
+          <text class="compass-cardinal" x="120" y="10">N</text>
+          <text class="compass-cardinal" x="230" y="120">E</text>
+          <text class="compass-cardinal" x="120" y="230">S</text>
+          <text class="compass-cardinal" x="10" y="120">W</text>
+          <g class="compass-arrow" id="compass-arrow">
+            <path class="compass-needle" d="M 120 38 L 130 82 L 120 76 L 110 82 Z" />
+          </g>
+        </svg>
+        <div class="heading-readout" id="heading-readout">
+          <span class="heading-degrees" id="heading-degrees">84°</span>
+        </div>
+      </section>
+
+      <section class="overlay-card clock-card clock-widget draggable">
+        <div class="clock-face" id="clock-face">
+          <div class="flip-clock" aria-label="Local time">
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+            <div class="flip-colon" aria-hidden="true"><i></i><i></i></div>
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+            <div class="flip-colon" aria-hidden="true"><i></i><i></i></div>
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+            <div class="flip-digit"><div class="flip-half top"><span>0</span></div><div class="flip-half bottom"><span>0</span></div><div class="flip-flap top-flap"><span>0</span></div><div class="flip-flap bottom-flap"><span>0</span></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="top-controls">
+      <section class="overlay-card follow-card">
+        <span>Follow vehicle</span>
+        <label class="switch" aria-label="Follow vehicle">
+          <input id="follow" type="checkbox">
+          <span></span>
+        </label>
+      </section>
+    </div>
+    <button class="reset-button" id="reset-layout" type="button" hidden>
+      Reset layout
+    </button>
+  </div>
+
+  <section class="road-sign-panel" id="road-sign-panel" hidden>
+    <div class="road-sign">
+      <div class="road-street" id="road-street">
+        <div class="road-markers" id="road-markers"></div>
+        <span class="road-street-name" id="road-street-name" data-max="54" data-min="22"></span>
+      </div>
+      <div class="road-state" id="road-state" data-max="34" data-min="15"></div>
+      <div class="road-county" id="road-county" data-max="34" data-min="15"></div>
+    </div>
+  </section>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+          integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj"
+          crossorigin="anonymous"></script>
+  <script src="/route-markers.js"></script>
+  <script src="/clock.js"></script>
+  <script src="/labels.js"></script>
+  <script>
+(() => {
+  const RoadMarkers =
+    window.RouteMarkers || {
+      TEMPLATE_SPECS: {},
+      templateFiles: () => [],
+      parseRouteRefs: () => [],
+      streetName: (value) => value,
+      renderMarker: () => "",
+    };
+  const LocalityLabels = window.LocalityLabels || {
+    locality: (city, county) => [city, county].filter(Boolean).join(", ")
+  };
+  const roadSignPanel = document.getElementById("road-sign-panel");
+  const roadStreetName = document.getElementById("road-street-name");
+  const roadMarkers = document.getElementById("road-markers");
+  const roadState = document.getElementById("road-state");
+  const roadCounty = document.getElementById("road-county");
+  const followEl = document.getElementById("follow");
+  const resetButton = document.getElementById("reset-layout");
+  const speedArc = document.getElementById("speed-arc");
+  const speedValue = document.getElementById("speed-value");
+  const speedTicks = document.getElementById("speed-ticks");
+  const compassTicks = document.getElementById("compass-ticks");
+  const compassArrow = document.getElementById("compass-arrow");
+  const headingDegrees = document.getElementById("heading-degrees");
+  const flipDigits = Array.from(document.querySelectorAll(".flip-digit"));
+  const clockCard = document.querySelector(".clock-card");
+
+  let map = null;
+  let marker = null;
+  let points = [];
+  let times = [];
+  let annotations = [];
+  let annotationTimes = [];
+  let routeBounds = null;
+  let trimSeconds = 0;
+  let trackDuration = 0;
+  let trimStart = 0;
+  let trimEnd = 0;
+  let lastAnnotation = "";
+  let lastAnnotationKey = "";
+  let roadAbbreviations = {};
+  let roadAbbreviationPattern = null;
+  let routeMarkerTemplates = {};
+  let latestState = null;
+  let lastHeading = 0;
+  let compassTarget = null;
+  let compassDisplay = null;
+  let compassFrame = 0;
+  let compassLastFrame = 0;
+  let lastAppliedTime = null;
+  let lastAppliedPaused = null;
+  let animationFrame = 0;
+
+  const GAUGE_MAX = 120;
+  const CENTER_X = 140;
+  const CENTER_Y = 140;
+  const RADIUS = 102;
+  const START_ANGLE = 150;
+  const SWEEP = 240;
+  const CARD_GAP = 7;
+  const CARD_TOP = 70;
+  const MAX_GPS_GAP_SECONDS = 3;
+
+  function pointOnArc(angle, radius) {
+    const radians = (angle * Math.PI) / 180;
+    return {
+      x: CENTER_X + Math.cos(radians) * radius,
+      y: CENTER_Y + Math.sin(radians) * radius
+    };
+  }
+
+  function buildSpeedTicks() {
+    for (let value = 0; value <= GAUGE_MAX; value += 2) {
+      const angle = START_ANGLE + (value / GAUGE_MAX) * SWEEP;
+      const major = value % 10 === 0;
+      const inner = pointOnArc(angle, RADIUS - (major ? 26 : 18));
+      const outer = pointOnArc(angle, RADIUS - 10);
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", inner.x);
+      line.setAttribute("y1", inner.y);
+      line.setAttribute("x2", outer.x);
+      line.setAttribute("y2", outer.y);
+      line.setAttribute("class", `gauge-tick${major ? " major" : ""}`);
+      speedTicks.appendChild(line);
+
+      if (major) {
+        const labelPoint = pointOnArc(angle, RADIUS - 37);
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", labelPoint.x);
+        label.setAttribute("y", labelPoint.y + 3);
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("class", "gauge-label");
+        label.textContent = value;
+        speedTicks.appendChild(label);
+      }
+    }
+  }
+
+  function buildCompassTicks() {
+    for (let angle = 0; angle < 360; angle += 15) {
+      const major = angle % 45 === 0;
+      const innerRadius = major ? 73 : 82;
+      const outerRadius = 92;
+      const radians = ((angle - 90) * Math.PI) / 180;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", 120 + Math.cos(radians) * innerRadius);
+      line.setAttribute("y1", 120 + Math.sin(radians) * innerRadius);
+      line.setAttribute("x2", 120 + Math.cos(radians) * outerRadius);
+      line.setAttribute("y2", 120 + Math.sin(radians) * outerRadius);
+      line.setAttribute("class", `compass-tick${major ? " major" : ""}`);
+      compassTicks.appendChild(line);
+    }
+  }
+
+  function setSpeed(speedMph) {
+    if (speedMph == null || !Number.isFinite(speedMph)) {
+      speedArc.setAttribute("stroke-dasharray", "0 100");
+      speedValue.textContent = "--";
+      return;
+    }
+    const clamped = Math.max(0, Math.min(GAUGE_MAX, speedMph));
+    speedArc.setAttribute("stroke-dasharray", `${(clamped / GAUGE_MAX) * 100} 100`);
+    speedValue.textContent = Math.round(clamped);
+  }
+
+  function renderCompass() {
+    compassArrow.style.transform = `rotate(${compassDisplay}deg)`;
+  }
+
+  function animateCompass(timestamp) {
+    compassFrame = 0;
+    if (compassTarget == null || compassDisplay == null) return;
+    const elapsed = compassLastFrame ? timestamp - compassLastFrame : 16;
+    compassLastFrame = timestamp;
+    const delta = compassTarget - compassDisplay;
+    if (Math.abs(delta) <= 0.05) {
+      compassDisplay = compassTarget;
+      compassLastFrame = 0;
+      renderCompass();
+      return;
+    }
+    const step = Math.min(1, elapsed / 160);
+    compassDisplay += delta * step;
+    renderCompass();
+    compassFrame = requestAnimationFrame(animateCompass);
+  }
+
+  function setHeading(heading) {
+    if (heading == null || !Number.isFinite(heading)) {
+      if (compassFrame) cancelAnimationFrame(compassFrame);
+      compassFrame = 0;
+      compassTarget = null;
+      compassDisplay = null;
+      compassLastFrame = 0;
+      compassArrow.style.transform = "rotate(0deg)";
+      headingDegrees.textContent = "--";
+      return;
+    }
+    const normalized = ((heading % 360) + 360) % 360;
+    if (compassDisplay == null) {
+      compassTarget = normalized;
+      compassDisplay = normalized;
+      renderCompass();
+      headingDegrees.textContent = `${Math.round(normalized)}°`;
+      return;
+    }
+    const delta = ((normalized - compassTarget + 540) % 360) - 180;
+    compassTarget += delta;
+    headingDegrees.textContent = `${Math.round(normalized)}°`;
+    if (!compassFrame) {
+      compassLastFrame = 0;
+      compassFrame = requestAnimationFrame(animateCompass);
+    }
+  }
+
+  const ClockFormat = window.ClockFormat || {
+    formatDigits: () => "------"
+  };
+
+  function formatClockDigits(iso) {
+    return ClockFormat.formatDigits(iso);
+  }
+
+  let flipValues = ["-", "-", "-", "-", "-", "-"];
+
+  function setFlipDigit(element, index, value) {
+    const oldValue = flipValues[index];
+    if (oldValue === value) return;
+    flipValues[index] = value;
+
+    const topStatic = element.querySelector(".flip-half.top span");
+    const bottomStatic = element.querySelector(".flip-half.bottom span");
+    const topFlap = element.querySelector(".top-flap span");
+    const bottomFlap = element.querySelector(".bottom-flap span");
+
+    topStatic.textContent = value;
+    topFlap.textContent = oldValue;
+    bottomFlap.textContent = value;
+
+    element.classList.remove("flipping");
+    void element.offsetWidth;
+    element.classList.add("flipping");
+
+    window.setTimeout(() => {
+      bottomStatic.textContent = value;
+      element.classList.remove("flipping");
+    }, 340);
+  }
+
+  function updateFlipClock(digits) {
+    flipDigits.forEach((element, index) => {
+      setFlipDigit(element, index, digits[index]);
+    });
+  }
+
+  function primeFlipClock(digits) {
+    flipDigits.forEach((element, index) => {
+      flipValues[index] = digits[index];
+      element.querySelector(".flip-half.top span").textContent = digits[index];
+      element.querySelector(".flip-half.bottom span").textContent = digits[index];
+      element.querySelector(".top-flap span").textContent = digits[index];
+      element.querySelector(".bottom-flap span").textContent = digits[index];
+    });
+  }
+
+  function clearGpsOverlays() {
+    setSpeed(null);
+    setHeading(null);
+    updateFlipClock("------");
+    clockCard.style.visibility = "hidden";
+  }
+
+  function updateGpsOverlays(sample) {
+    if (!sample) {
+      clearGpsOverlays();
+      return;
+    }
+    setSpeed(sample.speed_kmh * 0.621371);
+    if (sample.heading != null) lastHeading = sample.heading;
+    setHeading(sample.heading);
+    clockCard.style.visibility = "visible";
+    updateFlipClock(formatClockDigits(sample.timestamp));
+  }
+
+  function annotationAt(t) {
+    if (!annotations.length || t == null || !Number.isFinite(t)) return "";
+    let lo = 0;
+    let hi = annotationTimes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (annotationTimes[mid] <= t) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo === 0) return "";
+    const cue = annotations[lo - 1];
+    return t < cue.end ? cue.text : "";
+  }
+
+  function trimAnnotations(items, start, end) {
+    if (!items.length || (start <= 0 && end >= trackDuration)) return items;
+    return items
+      .filter((cue) => cue.end > start && cue.start < end)
+      .map((cue) => ({
+        ...cue,
+        start: Math.max(cue.start, start),
+        end: Math.min(cue.end, end)
+      }));
+  }
+
+  function syncMarker(t) {
+    const sample = sampleTrack(t);
+    if (!sample) {
+      if (marker) {
+        marker.getElement().style.visibility = "hidden";
+      }
+      return null;
+    }
+    if (marker) {
+      const element = marker.getElement();
+      element.style.visibility = "visible";
+      marker.setLngLat([sample.lon, sample.lat]);
+      const hasHeading = sample.heading != null;
+      element.classList.toggle("no-heading", !hasHeading);
+      if (hasHeading) {
+        lastHeading = sample.heading;
+        marker.setRotation(lastHeading);
+      }
+    }
+    return sample;
+  }
+
+  function bearingBetween(left, right) {
+    const toRad = Math.PI / 180;
+    const lat1 = left.lat * toRad;
+    const lat2 = right.lat * toRad;
+    const deltaLon = (right.lon - left.lon) * toRad;
+    const y = Math.sin(deltaLon) * Math.cos(lat2);
+    const x =
+      Math.cos(lat1) * Math.sin(lat2) -
+      Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+
+  function sampleTrack(t) {
+    if (!points.length || t == null || !Number.isFinite(t)) return null;
+    if (trimSeconds > 0 && (t < trimStart || t > trimEnd)) return null;
+    if (
+      trimSeconds > 0 &&
+      (t < times[0] || t > times[times.length - 1])
+    ) {
+      return null;
+    }
+    let lo = 0;
+    let hi = times.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo <= 0) return points[0];
+    if (lo >= points.length) return points[points.length - 1];
+    const left = points[lo - 1];
+    const right = points[lo];
+    const span = right.t - left.t;
+    if (span > MAX_GPS_GAP_SECONDS) {
+      return { ...left, t, heading: null };
+    }
+    const fraction = span > 0 ? (t - left.t) / span : 0;
+    const moved =
+      Math.abs(right.lat - left.lat) > 1e-7 ||
+      Math.abs(right.lon - left.lon) > 1e-7;
+    const speed = (left.speed_kmh + right.speed_kmh) / 2;
+    return {
+      t,
+      timestamp: left.timestamp,
+      lon: left.lon + (right.lon - left.lon) * fraction,
+      lat: left.lat + (right.lat - left.lat) * fraction,
+      speed_kmh: left.speed_kmh + (right.speed_kmh - left.speed_kmh) * fraction,
+      heading: moved && speed >= 2 ? bearingBetween(left, right) : null,
+      source: left.source
+    };
+  }
+
+  function configureRoadAbbreviations(mapping) {
+    roadAbbreviations = mapping || {};
+    const keys = Object.keys(roadAbbreviations).sort(
+      (left, right) => right.length - left.length
+    );
+    roadAbbreviationPattern = keys.length
+      ? new RegExp(`\\b(?:${keys.join("|")})\\b`, "gi")
+      : null;
+  }
+
+  function abbreviateRoad(value) {
+    if (!roadAbbreviationPattern) return value;
+    return value.replace(
+      roadAbbreviationPattern,
+      (match) => roadAbbreviations[match.toLowerCase()] || match
+    );
+  }
+
+  function fitText(element) {
+    const max = Number(element.dataset.max);
+    const min = Number(element.dataset.min);
+    const fits = () =>
+      element.scrollWidth <= element.clientWidth &&
+      element.scrollHeight <= element.clientHeight;
+    element.style.fontSize = `${max}px`;
+    if (fits()) return;
+    let low = min;
+    let high = max;
+    let best = min;
+    while (low <= high) {
+      const size = Math.floor((low + high) / 2);
+      element.style.fontSize = `${size}px`;
+      if (fits()) {
+        best = size;
+        low = size + 1;
+      } else {
+        high = size - 1;
+      }
+    }
+    element.style.fontSize = `${best}px`;
+  }
+
+  function updateAnnotation(t) {
+    const text = annotationAt(t);
+    if (text === lastAnnotation) return;
+    lastAnnotation = text;
+    const lines = (text || "").split("\n").map((line) => line.trim());
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    let city = "";
+    let county = "";
+    let state = "";
+    let roadLine = "";
+    if (lines.length >= 3) {
+      city = lines[0];
+      county = lines[1];
+      state = lines[2];
+      roadLine = lines[3] || "";
+    } else if (lines.length) {
+      const location = lines[0];
+      const comma = location.lastIndexOf(",");
+      if (comma > 0) {
+        county = location.slice(0, comma).trim();
+        state = location.slice(comma + 1).trim();
+      } else {
+        county = location;
+      }
+      roadLine = lines[1] || "";
+    }
+    if (
+      !lines.length ||
+      (county === "No GPS data" && !city) ||
+      county === "Unknown State" ||
+      county === "Unknown County" ||
+      state === "Unknown State"
+    ) {
+      roadSignPanel.hidden = true;
+      lastAnnotationKey = "";
+      return;
+    }
+
+    const candidate = roadLine
+      .replace(/\s+\((?:N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)\)\s*$/i, "")
+      .trim();
+    const street =
+      candidate && !/^(?:N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)$/i.test(candidate)
+        ? candidate
+        : "";
+
+    const routeOptions = { allowBare: true };
+    const routes = RoadMarkers.parseRouteRefs(street, state, routeOptions);
+    const streetName = RoadMarkers.streetName(street, state, routeOptions);
+    const locality = LocalityLabels.locality(city, county);
+    const signature = [
+      city,
+      county,
+      state,
+      streetName,
+      routes.map((route) => route.code).join("\u0000")
+    ].join("\u0001");
+    if (signature === lastAnnotationKey) return;
+    lastAnnotationKey = signature;
+
+    const visibleRoutes = routes.slice(0, 3);
+    let markerHtml = visibleRoutes.map((route) => {
+      const spec = RoadMarkers.TEMPLATE_SPECS[route.template];
+      const template = spec && routeMarkerTemplates[spec.file];
+      const title = String(route.code || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+      return template
+        ? `<span class="road-marker" title="${title}">${RoadMarkers.renderMarker(route, template)}</span>`
+        : "";
+    }).join("");
+    if (routes.length > visibleRoutes.length) {
+      markerHtml += `<span class="road-marker-more">+${routes.length - visibleRoutes.length}</span>`;
+    }
+    roadMarkers.innerHTML = markerHtml;
+    roadStreetName.textContent = abbreviateRoad(streetName);
+    roadCounty.textContent = locality;
+    roadState.textContent = state;
+    roadSignPanel.hidden = !(streetName || routes.length || locality || state);
+    fitText(roadStreetName);
+    fitText(roadCounty);
+    fitText(roadState);
+  }
+
+  function applyState(state) {
+    latestState = state;
+    if (!state.connected) {
+      lastAppliedTime = null;
+      lastAppliedPaused = null;
+      updateAnnotation(null);
+      clearGpsOverlays();
+      if (marker) marker.getElement().style.visibility = "hidden";
+      return;
+    }
+    if (state.time == null) {
+      lastAppliedTime = null;
+      lastAppliedPaused = null;
+      updateAnnotation(null);
+      clearGpsOverlays();
+      return;
+    }
+    if (state.time === lastAppliedTime && state.paused === lastAppliedPaused) {
+      return;
+    }
+    lastAppliedTime = state.time;
+    lastAppliedPaused = state.paused;
+    const sample = syncMarker(state.time);
+    updateAnnotation(state.time);
+    updateGpsOverlays(sample);
+    if (sample && map && followEl.checked) {
+      map.setCenter([sample.lon, sample.lat]);
+    }
+  }
+
+  function queueState(state) {
+    latestState = state;
+    if (animationFrame) return;
+    animationFrame = requestAnimationFrame(() => {
+      animationFrame = 0;
+      applyState(latestState);
+    });
+  }
+
+  function routePadding() {
+    const gap = 20;
+    const cards = document.querySelectorAll(".overlay-card.draggable, .top-controls");
+    let top = 0;
+    cards.forEach((card) => {
+      const rect = card.getBoundingClientRect();
+      if (rect.width && rect.top < window.innerHeight * 0.6) {
+        top = Math.max(top, rect.bottom);
+      }
+    });
+    const signRect = roadSignPanel.getBoundingClientRect();
+    const signVisible = !roadSignPanel.hidden && signRect.height > 0;
+    top += gap;
+    const right = signVisible
+      ? Math.max(gap, window.innerWidth - signRect.left + gap)
+      : gap;
+    return { top, bottom: gap, left: gap, right };
+  }
+
+  function resetRouteView() {
+    if (!map || !routeBounds) return;
+    map.fitBounds(routeBounds, {
+      padding: routePadding(),
+      maxZoom: 16,
+      duration: 0
+    });
+  }
+
+  const draggableCards = Array.from(
+    document.querySelectorAll(".overlay-card.draggable")
+  );
+  let defaultPositions = new Map();
+  let dragCard = null;
+  let dragPointerId = null;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let dragZ = 10;
+
+  function defaultCardPositions() {
+    const speed = draggableCards.find((card) => card.classList.contains("speed-card"));
+    const bearing = draggableCards.find((card) => card.classList.contains("bearing-card"));
+    const clock = draggableCards.find((card) => card.classList.contains("clock-card"));
+    const middleWidth = speed.offsetWidth + CARD_GAP + bearing.offsetWidth;
+    const middleLeft = Math.max(0, (window.innerWidth - middleWidth) / 2);
+    return new Map([
+      [clock, { left: 2, top: 2 }],
+      [speed, { left: middleLeft, top: CARD_TOP }],
+      [bearing, { left: middleLeft + speed.offsetWidth + CARD_GAP, top: CARD_TOP }]
+    ]);
+  }
+
+  function setDefaultPositions(apply) {
+    defaultPositions = defaultCardPositions();
+    if (apply) {
+      draggableCards.forEach((card) => {
+        const origin = defaultPositions.get(card);
+        card.style.left = `${origin.left}px`;
+        card.style.top = `${origin.top}px`;
+      });
+    }
+  }
+
+  function isMoved(card) {
+    const origin = defaultPositions.get(card);
+    const rect = card.getBoundingClientRect();
+    return (
+      Math.abs(rect.left - origin.left) > 0.5 ||
+      Math.abs(rect.top - origin.top) > 0.5
+    );
+  }
+
+  function updateResetVisibility() {
+    resetButton.hidden = !draggableCards.some(isMoved);
+  }
+
+  setDefaultPositions(true);
+  updateResetVisibility();
+
+  resetButton.addEventListener("click", () => {
+    setDefaultPositions(true);
+    updateResetVisibility();
+    requestAnimationFrame(resetRouteView);
+  });
+
+  window.addEventListener("resize", () => {
+    const moved = draggableCards.some(isMoved);
+    setDefaultPositions(!moved);
+    updateResetVisibility();
+  });
+
+  draggableCards.forEach((card) => {
+    const endDrag = (event) => {
+      if (event.pointerId !== dragPointerId) return;
+      card.classList.remove("dragging");
+      if (card.hasPointerCapture(event.pointerId)) {
+        card.releasePointerCapture(event.pointerId);
+      }
+      dragCard = null;
+      dragPointerId = null;
+      updateResetVisibility();
+    };
+
+    card.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const rect = card.getBoundingClientRect();
+      dragCard = card;
+      dragPointerId = event.pointerId;
+      dragOffsetX = event.clientX - rect.left;
+      dragOffsetY = event.clientY - rect.top;
+      dragZ += 1;
+      card.style.zIndex = String(dragZ);
+      card.classList.add("dragging");
+      card.setPointerCapture(event.pointerId);
+    });
+
+    card.addEventListener("pointermove", (event) => {
+      if (dragCard !== card || event.pointerId !== dragPointerId) return;
+      const left = Math.min(
+        Math.max(0, event.clientX - dragOffsetX),
+        Math.max(0, window.innerWidth - card.offsetWidth)
+      );
+      const top = Math.min(
+        Math.max(0, event.clientY - dragOffsetY),
+        Math.max(0, window.innerHeight - card.offsetHeight)
+      );
+      card.style.left = `${left}px`;
+      card.style.top = `${top}px`;
+      updateResetVisibility();
+    });
+
+    card.addEventListener("pointerup", endDrag);
+    card.addEventListener("pointercancel", endDrag);
+  });
+
+  buildSpeedTicks();
+  buildCompassTicks();
+  setSpeed(null);
+  setHeading(null);
+  primeFlipClock("------");
+  clockCard.style.visibility = "hidden";
+
+  async function init() {
+    const [response, abbreviationResponse, markerEntries] = await Promise.all([
+      fetch("/track", { cache: "no-store" }),
+      fetch("/road-abbreviations.json", { cache: "no-store" }).catch(
+        () => null
+      ),
+      Promise.all(
+        RoadMarkers.templateFiles().map(async (file) => {
+          try {
+            const markerResponse = await fetch(
+              `/route-markers/templates/${encodeURIComponent(file)}`,
+              { cache: "no-store" }
+            );
+            return markerResponse.ok ? [file, await markerResponse.text()] : null;
+          } catch {
+            return null;
+          }
+        })
+      ).then((entries) => entries.filter(Boolean))
+    ]);
+    if (!response.ok) throw new Error(`track request failed: ${response.status}`);
+    if (abbreviationResponse && abbreviationResponse.ok) {
+      configureRoadAbbreviations(await abbreviationResponse.json());
+    }
+    routeMarkerTemplates = Object.fromEntries(markerEntries);
+    lastAnnotation = "";
+    lastAnnotationKey = "";
+    const track = await response.json();
+    trimSeconds = Number(track.trim_seconds) || 0;
+    trackDuration = Number(track.duration) || 0;
+    trimStart = trimSeconds;
+    trimEnd = trackDuration - trimSeconds;
+    const rawPoints = track.points || [];
+    const fullCoordinates = rawPoints.map((point) => [point.lon, point.lat]);
+    points =
+      trimSeconds > 0
+        ? rawPoints.filter((point) => point.t >= trimStart && point.t <= trimEnd)
+        : rawPoints;
+    times = points.map((point) => point.t);
+    const rawAnnotations = track.annotations || [];
+    annotations =
+      trimSeconds > 0
+        ? trimAnnotations(rawAnnotations, trimStart, trimEnd)
+        : rawAnnotations;
+    annotationTimes = annotations.map((cue) => cue.start);
+    const first = points[0];
+
+    map = new maplibregl.Map({
+      container: "map",
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "© OpenStreetMap contributors"
+          }
+        },
+        layers: [{ id: "osm", type: "raster", source: "osm" }]
+      },
+      center: first ? [first.lon, first.lat] : [0, 0],
+      zoom: first ? 15 : 2,
+      attributionControl: false
+    });
+    map.addControl(
+      new maplibregl.AttributionControl({
+        compact: false,
+        customAttribution:
+          'City data © <a href="https://simplemaps.com/data/us-cities" target="_blank" rel="noopener noreferrer">SimpleMaps</a>'
+      }),
+      "bottom-right"
+    );
+    map.addControl(new maplibregl.NavigationControl(), "bottom-right");
+
+    map.on("load", () => {
+      if (fullCoordinates.length) {
+        routeBounds = fullCoordinates.reduce(
+          (acc, coordinate) => acc.extend(coordinate),
+          new maplibregl.LngLatBounds(
+            fullCoordinates[0],
+            fullCoordinates[0]
+          )
+        );
+      }
+      if (points.length > 1) {
+        const coordinates = points.map((point) => [point.lon, point.lat]);
+        map.addSource("route", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            geometry: { type: "LineString", coordinates },
+            properties: {}
+          }
+        });
+        map.addLayer({
+          id: "route-casing",
+          type: "line",
+          source: "route",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round"
+          },
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": 7,
+            "line-opacity": 0.9
+          }
+        });
+        map.addLayer({
+          id: "route-line",
+          type: "line",
+          source: "route",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round"
+          },
+          paint: {
+            "line-color": "#15181b",
+            "line-width": 5,
+            "line-opacity": 0.95
+          }
+        });
+      }
+      if (routeBounds) resetRouteView();
+      if (first) {
+        const vehicle = document.createElement("div");
+        vehicle.className = "vehicle-marker";
+        vehicle.style.visibility = "hidden";
+        const icon = document.createElement("img");
+        icon.src = "/navigation-arrow.svg";
+        icon.alt = "";
+        icon.draggable = false;
+        vehicle.appendChild(icon);
+        marker = new maplibregl.Marker({
+          element: vehicle,
+          rotationAlignment: "map"
+        })
+          .setLngLat([first.lon, first.lat])
+          .addTo(map);
+        const initialSample = syncMarker(
+          latestState?.time ?? (trimSeconds > 0 ? null : first.t)
+        );
+        updateGpsOverlays(initialSample);
+      } else {
+        clearGpsOverlays();
+      }
+    });
+
+    const events = new EventSource("/events");
+    events.onmessage = (event) => {
+      try {
+        queueState(JSON.parse(event.data));
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    events.onerror = () => {
+      lastAnnotation = "";
+      lastAnnotationKey = "";
+      lastAppliedTime = null;
+      lastAppliedPaused = null;
+      roadSignPanel.hidden = true;
+      clearGpsOverlays();
+    };
+    followEl.addEventListener("change", () => {
+      if (!followEl.checked) {
+        resetRouteView();
+      }
+    });
+  }
+
+  init().catch((error) => {
+    console.error(error);
+    clearGpsOverlays();
+  });
+})();
+  </script>
+</body>
+</html>

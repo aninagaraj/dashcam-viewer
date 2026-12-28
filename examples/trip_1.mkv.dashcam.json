@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "video": "trip_1.mkv",
+  "trips": [1],
+  "sources": [
+    {
+      "name": "REC20260101-080000-1.mp4",
+      "path": "clips/REC20260101-080000-1.mp4"
+    },
+    {
+      "name": "REC20260101-080300-2.mp4",
+      "path": "clips/REC20260101-080300-2.mp4"
+    }
+  ]
+}

@@ -1193,7 +1193,7 @@
       if (times[mid] < t) lo = mid + 1;
       else hi = mid;
     }
-    if (lo <= 0) return points[0];
+    if (lo <= 0) return t < times[0] ? null : points[0];
     if (lo >= points.length) return points[points.length - 1];
     const left = points[lo - 1];
     const right = points[lo];

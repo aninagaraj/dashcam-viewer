@@ -139,6 +139,50 @@ class DashcamViewerTests(unittest.TestCase):
             ["Arlington, Arlington County", "Arlington County", "Arlington", ""],
         )
 
+    def test_build_track_tolerates_source_without_gps(self):
+        valid = record(4102.0173, -7824.26875, 52, (26, 11, 24, 21, 52, 7))
+
+        def payload(_ffmpeg, path, stream_index):
+            if path.name == "nogps.mp4":
+                if stream_index == 4:
+                    return bytes(32)
+                if stream_index == 5:
+                    return bytes(40)
+                return b""
+            return valid
+
+        files = [Path("nogps.mp4"), Path("valid.mp4")]
+        with (
+            patch.object(viewer, "probe_duration", side_effect=[10.0, 5.0]),
+            patch.object(viewer, "probe_packet_times", return_value=[0.0]),
+            patch.object(viewer, "read_gps_payload", side_effect=payload),
+        ):
+            track = viewer.build_track(files, "ffmpeg", "ffprobe", workers=2)
+        self.assertEqual(track["duration"], 15.0)
+        self.assertEqual(
+            [source["start"] for source in track["sources"]], [0.0, 10.0]
+        )
+        self.assertEqual(len(track["points"]), 1)
+        self.assertAlmostEqual(track["points"][0]["t"], 10.0)
+
+    def test_build_track_allows_all_sources_without_gps(self):
+        def payload(_ffmpeg, _path, stream_index):
+            if stream_index == 4:
+                return bytes(32)
+            if stream_index == 5:
+                return bytes(40)
+            return b""
+
+        with (
+            patch.object(viewer, "probe_duration", return_value=7.0),
+            patch.object(viewer, "probe_packet_times", return_value=[0.0]),
+            patch.object(viewer, "read_gps_payload", side_effect=payload),
+        ):
+            track = viewer.build_track([Path("nogps.mp4")], "ffmpeg", "ffprobe")
+        self.assertEqual(track["duration"], 7.0)
+        self.assertEqual(track["points"], [])
+        self.assertEqual(len(track["sources"]), 1)
+
     def test_clock_format_preserves_wall_time(self):
         if not shutil.which("node"):
             self.skipTest("node is not installed")
@@ -209,6 +253,7 @@ class DashcamViewerTests(unittest.TestCase):
             "LocalityLabels.locality(city, county)",
             'classList.toggle("no-heading", !hasHeading)',
             "setHeading(sample.heading)",
+            "return t < times[0] ? null : points[0]",
             'rotationAlignment: "map"',
             "marker.setRotation(lastHeading)",
             "function bearingBetween",

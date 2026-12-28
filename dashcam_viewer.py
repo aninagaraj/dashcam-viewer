@@ -450,7 +450,6 @@ def build_track(
 ) -> dict:
     def analyze(path: Path) -> tuple[float, list[dict]]:
         duration = probe_duration(ffprobe, path)
-        last_error = None
         for stream_index in GPS_STREAM_CANDIDATES:
             try:
                 packet_times = probe_packet_times(ffprobe, path, stream_index)
@@ -462,11 +461,13 @@ def build_track(
                 points = decode_records(raw, packet_times, path.name)
                 if points:
                     return duration, points
-            except (RuntimeError, ValueError) as exc:
-                last_error = exc
-        if last_error is not None:
-            raise last_error
-        raise RuntimeError(f"no GPS data stream found for {path.name}")
+            except ValueError:
+                continue
+        print(
+            f"warning: no valid GPS data in {path.name}; continuing without points",
+            file=sys.stderr,
+        )
+        return duration, []
 
     results: list[tuple[float, list[dict]] | None] = [None] * len(files)
     worker_count = max(1, min(workers, len(files) or 1))

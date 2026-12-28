@@ -7,7 +7,7 @@ county, state, road name, and route-shield annotations from the source clips.
 
 [![Arlington, Virginia — I-395](docs/screenshots/02-arlington-i395-side-by-side.png)](docs/screenshots/02-arlington-i395-side-by-side.png)
 
-[![Washington, DC — I-66 / US-50](docs/screenshots/03-dc-i66-us50-side-by-side.png)](docs/screenshots/03-dc-i66-us50-side-by-side.png)
+[![Centreville, Virginia — VA-28](docs/screenshots/03-centreville-va28-side-by-side.png)](docs/screenshots/03-centreville-va28-side-by-side.png)
 
 ## 1. Features
 

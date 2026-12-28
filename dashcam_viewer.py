@@ -32,7 +32,7 @@ DEFAULT_FFPROBE = "/opt/homebrew/opt/ffmpeg-full/bin/ffprobe"
 GPS_STREAM_CANDIDATES = (4, 5, 6)
 GPS_STREAM_INDEX = GPS_STREAM_CANDIDATES[0]
 VIEWER_DIR = Path(__file__).with_name("viewer")
-TRACK_CACHE_VERSION = 3
+TRACK_CACHE_VERSION = 4
 TRACK_CACHE_DIR = Path(tempfile.gettempdir()) / f"dashcam-viewer-{os.getuid()}"
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
 WILDCARD_HOSTS = {"0.0.0.0", "::"}
@@ -159,7 +159,7 @@ def ssmd_timestamp(raw: bytes) -> str | None:
         dt.datetime(2000 + year, month, day, hour, minute, second)
     except ValueError:
         return None
-    return f"20{year:02d}-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:{second:02d}"
+    return f"20{year:02d}-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:{second:02d}Z"
 
 
 def decode_records(raw: bytes, packet_times: list[float], source: str) -> list[dict]:

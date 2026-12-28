@@ -183,21 +183,31 @@ class DashcamViewerTests(unittest.TestCase):
         self.assertEqual(track["points"], [])
         self.assertEqual(len(track["sources"]), 1)
 
-    def test_clock_format_preserves_wall_time(self):
+    def test_clock_format_converts_utc_to_local_time(self):
         if not shutil.which("node"):
             self.skipTest("node is not installed")
         script = (
             "const c = require('./viewer/clock.js');"
-            "process.stdout.write(c.formatDigits('2026-11-24T21:52:07'));"
+            "process.stdout.write(JSON.stringify(["
+            "c.formatDigits('2026-12-03T12:17:07Z'),"
+            "c.formatDigits('2026-11-24T21:52:07'),"
+            "c.formatDigits('not-a-time')"
+            "]));"
         )
+        env = os.environ.copy()
+        env["TZ"] = "America/New_York"
         result = subprocess.run(
             ["node", "-e", script],
             cwd=ROOT,
+            env=env,
             capture_output=True,
             text=True,
             check=True,
         )
-        self.assertEqual(result.stdout, "215207")
+        self.assertEqual(
+            json.loads(result.stdout),
+            ["071707", "165207", "------"],
+        )
 
     def test_removed_switches_are_rejected(self):
         cases = [
@@ -561,7 +571,7 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Label,,0,0,0,,County B
         )
         points = viewer.decode_records(raw, [0.0, 1.0, 2.0], "clip.mp4")
         self.assertEqual(len(points), 1)
-        self.assertEqual(points[0]["timestamp"], "2026-11-24T21:52:07")
+        self.assertEqual(points[0]["timestamp"], "2026-11-24T21:52:07Z")
         self.assertAlmostEqual(points[0]["speed_kmh"], 96.304, places=3)
         self.assertAlmostEqual(points[0]["lat"], 41.033621666666676)
         self.assertAlmostEqual(points[0]["lon"], -78.40447916666668)

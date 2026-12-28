@@ -593,10 +593,11 @@ requirements.
 ### 10.1 Synchronization and duration
 
 The viewer reads GPS packets from data stream 4, 5, or 6 and pairs each 32-byte
-`ssmd` record with its packet PTS; candidates without packet PTS or valid
-records are skipped. A source clip with no valid GPS records still contributes
-its duration to the timeline but produces no points, so GPS overlays remain
-hidden before the first valid fix. The annotator also prefers packet PTS but
+`ssmd` record with its packet PTS; `ssmd` timestamps are UTC and the flip clock
+converts them to the browser's local timezone. Candidates without packet PTS or
+valid records are skipped. A source clip with no valid GPS records still
+contributes its duration to the timeline but produces no points, so GPS overlays
+remain hidden before the first valid fix. The annotator also prefers packet PTS but
 falls back to 32-byte record-index timing when PTS probing returns no values.
 Sidecar annotations are shifted by each source clip's video-stream duration
 (`v:0`), matching `extract_trips.py` and avoiding the longer container data

@@ -183,6 +183,27 @@ class DashcamViewerTests(unittest.TestCase):
         self.assertEqual(track["points"], [])
         self.assertEqual(len(track["sources"]), 1)
 
+    def test_flip_clock_pure_dark_markup_and_timing(self):
+        html = (viewer.VIEWER_DIR / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('class="flip"'), 6)
+        self.assertEqual(html.count('class="digital front"'), 6)
+        self.assertEqual(html.count('class="digital back"'), 6)
+        self.assertEqual(
+            html.count('class="flip-colon" aria-hidden="true">:</div>'), 2
+        )
+        self.assertNotIn("flip-digit", html)
+        self.assertNotIn("flip-half", html)
+        for marker in (
+            "width: 39px;\n    height: 48px;",
+            "background: #151515;",
+            'font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;',
+            "animation: frontFlipDown 600ms ease-in-out;",
+            "animation: backFlipDown 600ms ease-in-out;",
+            "box-shadow: 0 -2px 6px hsla(0, 0%, 100%, 0.3);",
+            'state.card.addEventListener("animationend", onEnd);',
+        ):
+            self.assertIn(marker, html)
+
     def test_clock_format_converts_utc_to_local_time(self):
         if not shutil.which("node"):
             self.skipTest("node is not installed")

@@ -22,6 +22,13 @@ This project includes or links to the following third-party work.
 - Source: original vector artwork created for this project.
 - License: MIT, the same license as this repository.
 
+## Flip-clock styling
+
+The Pure Dark flip-clock visual style in the viewer is modeled after the
+flip-clock page at <https://digitalclock.live/flip-clock/>. No code, fonts,
+images, or other assets from that site are bundled; the HUD flip clock is
+implemented locally.
+
 ## Route-marker templates
 
 The SVG templates under `viewer/route-markers/templates/` are either original
